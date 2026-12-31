@@ -1,0 +1,157 @@
+{
+  "identifier": "run.muscat.pluginpacks.korean_forensics",
+  "content_type": "muscat:pluginpack",
+  "name": "Korean Enterprise DFIR Pack",
+  "version": "1.0.0",
+  "summary": "Offline Korean DFIR pack: HWP/HWPX header template, Fasoo/MarkAny/SoftCamp DRM detection rules, ALZ/EGG archive hunt presets, and exfiltration auditor.",
+  "description": "# Korean Enterprise DFIR Pack\n\nAn **offline-only (zero-network)** DFIR pack tailored for Korean corporate incident response and insider-threat investigations.\n\n## Included Capabilities\n\n- **Sandboxed Plugin (`korean_exfil_auditor`)**: Audits HWP/HWPX documents, Korean DRM containers (Fasoo, MarkAny, SoftCamp), ALZ/EGG archives, and sensitive external emails into `plugin_korean_forensics_korean_docs`.\n- **Binary Template**: Hangul Word Processor (`HWP 5.0 OLE2 / FileHeader`) magic & flag inspector for Hex & Plot.\n- **Detection Rules & Presets**: Enterprise DRM inventory, Korean archive staging (`.alz`/`.egg`), and sensitive external mail triage.\n",
+  "author": {
+    "name": "MUSCAT",
+    "url": "https://github.com/Muscat-forensics/pluginpack-korean-forensics"
+  },
+  "license": "Apache-2.0",
+  "icon": "file-text",
+  "platforms": {
+    "primary": "desktop",
+    "desktop": {
+      "runtime": "sandbox-js",
+      "entry": "dist/pack.mjs"
+    },
+    "web": {
+      "runtime": "sandbox-js",
+      "entry": "dist/pack.mjs"
+    }
+  },
+  "contributions": {
+    "detectionRules": [
+      {
+        "id": "pipe_korean_drm_files",
+        "name": "Korean Enterprise DRM Protected Files (Fasoo/MarkAny/SoftCamp)",
+        "severity": "medium",
+        "mitre": [
+          "T1005"
+        ],
+        "description": "Identifies files wrapped in Korean enterprise DRM containers that may require analyst key decryption.",
+        "kind": "pipe",
+        "query": "encrypted_queue | where kind contains \"DRM\" or detail contains \"Fasoo\" or detail contains \"MarkAny\" or detail contains \"SoftCamp\" | head 200"
+      },
+      {
+        "id": "pipe_korean_archive_staging",
+        "name": "Korean Archive Staging (.alz / .egg)",
+        "severity": "medium",
+        "mitre": [
+          "T1560"
+        ],
+        "description": "Detects ALZip (.alz/.egg) archives frequently used in Korean corporate environments for data staging.",
+        "kind": "pipe",
+        "query": "files | where ext in (\"alz\", \"egg\") | head 200"
+      }
+    ],
+    "yaraRules": [
+      {
+        "id": "yara_hwp_script_marker",
+        "name": "HWP Embedded Script / EPS PostScript Marker",
+        "description": "Matches HWP 5.0 signature combined with PostScript/OLE exploit markers.",
+        "tags": [
+          "hwp",
+          "korean",
+          "exploit"
+        ],
+        "source": "rule Muscat_HWP_Script_Marker {\n    meta:\n        description = \"HWP document with embedded PostScript or script markers\"\n    strings:\n        $hwp = \"HWP Document File\" ascii\n        $ps = \"%!PS-Adobe-\" ascii\n        $js = \"JScript\" ascii nocase\n    condition:\n        $hwp and ($ps or $js)\n}"
+      }
+    ],
+    "binaryTemplates": [
+      {
+        "id": "hwp5_fileheader",
+        "name": "HWP 5.0 FileHeader Stream (40B)",
+        "description": "Parses Hangul Word Processor 5.0 FileHeader signature, version, and encryption flags.",
+        "minBytes": 40,
+        "fields": [
+          {
+            "name": "Signature",
+            "offset": 0,
+            "size": 32,
+            "type": "ascii",
+            "description": "Expected \"HWP Document File\""
+          },
+          {
+            "name": "Version",
+            "offset": 32,
+            "size": 4,
+            "type": "u32le",
+            "description": "HWP 5.x packed version (MM.nn.PP.rr)"
+          },
+          {
+            "name": "PropertiesFlags",
+            "offset": 36,
+            "size": 4,
+            "type": "hex",
+            "description": "Bit 0=Compressed, Bit 1=Encrypted, Bit 2=Distribution, Bit 3=DRM"
+          }
+        ]
+      }
+    ],
+    "queryPresets": [
+      {
+        "id": "kr_hwp_inventory",
+        "label": "Korean DFIR: HWP / HWPX Document Inventory",
+        "category": "Korean Forensics",
+        "description": "Lists all indexed HWP and HWPX documents sorted by last modified time.",
+        "query": "files | where ext in (\"hwp\", \"hwpx\") | sort -mtime_utc | head 200"
+      }
+    ]
+  },
+  "plugins": [
+    {
+      "identifier": "run.muscat.plugins.korean_exfil_auditor",
+      "content_type": "muscat:plugin",
+      "name": "Korean HWP / DRM & Exfiltration Auditor",
+      "version": "1.0.0",
+      "description": "Inventories HWP/HWPX documents, Korean enterprise DRM-protected files (Fasoo/MarkAny/SoftCamp), and external emails containing sensitive Korean keywords or PII hits.",
+      "icon": "file-text",
+      "triggers": {
+        "kinds": [
+          "case",
+          "file",
+          "mail"
+        ],
+        "exts": [
+          "hwp",
+          "hwpx",
+          "zip",
+          "alz",
+          "egg"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "includeMail": {
+            "type": "boolean",
+            "title": "Correlate External Mail Messages",
+            "description": "Include external mail_messages with sensitive keywords or attachments.",
+            "default": true
+          }
+        }
+      },
+      "scopes": {
+        "forensics": [
+          "entries:read",
+          "query:read"
+        ],
+        "emit": [
+          "emit:rows",
+          "emit:findings"
+        ]
+      },
+      "lifecycle": {
+        "timeout_ms": 90000,
+        "progress": "determinate",
+        "controls": [
+          "cancel",
+          "progress"
+        ]
+      }
+    }
+  ]
+}

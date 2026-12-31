@@ -1,0 +1,20 @@
+{
+  "name": "@muscat-forensics/pluginpack-korean-forensics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline-only (zero-network) DFIR plugin pack for HWP/HWPX documents, Korean enterprise DRM containers, and ALZ/EGG archive triage.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Muscat-forensics/pluginpack-korean-forensics.git"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "^5.8.3"
+  }
+}
